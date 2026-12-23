@@ -1,0 +1,35 @@
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build",
+        "dev": "vite"
+    },
+    "devDependencies": {
+        "@tailwindcss/forms": "^0.5.2",
+        "@tailwindcss/vite": "^4.3.3",
+        "alpinejs": "^3.17.5",
+        "autoprefixer": "^10.4.2",
+        "axios": "^1.21.0",
+        "concurrently": "^9.0.1",
+        "laravel-vite-plugin": "^2.1.0",
+        "postcss": "^8.4.31",
+        "tailwindcss": "^3.4.19",
+        "vite": "^7.3.7"
+    },
+    "dependencies": {
+        "@floating-ui/dom": "^1.8.0",
+        "@fullcalendar/core": "^6.1.22",
+        "@fullcalendar/daygrid": "^6.1.22",
+        "@fullcalendar/interaction": "^6.1.22",
+        "@fullcalendar/list": "^6.1.22",
+        "@fullcalendar/timegrid": "^6.1.22",
+        "@popperjs/core": "^2.11.8",
+        "apexcharts": "^8.6.0",
+        "flatpickr": "^4.6.13",
+        "jsvectormap": "^1.7.0",
+        "prismjs": "^1.30.0",
+        "swiper": "^14.3.0"
+    }
+}

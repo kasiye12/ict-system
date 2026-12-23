@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>TNT ICT Report</title>
+    <style>
+        @page { size: A4 landscape; margin: 15mm; }
+        body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; color: #333; line-height: 1.5; }
+        .header { width: 100%; border-bottom: 3px solid #1e3a8a; padding-bottom: 10px; margin-bottom: 20px; }
+        .header td { border: none; padding: 0; vertical-align: middle; }
+        .logo-img { max-height: 60px; max-width: 80px; }
+        .company-name { font-size: 20px; font-weight: 900; color: #1e3a8a; margin: 0; }
+        .company-sub { font-size: 9px; color: #92400e; text-transform: uppercase; letter-spacing: 1px; margin: 2px 0 0 0; }
+        .report-title h2 { font-size: 14px; margin: 0; color: #0f172a; text-transform: uppercase; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; page-break-inside: auto; }
+        tr { page-break-inside: avoid; page-break-after: auto; }
+        th { background: #e2e8f0; color: #1e293b; font-weight: bold; text-align: left; padding: 8px; border: 1px solid #cbd5e1; font-size: 10px; text-transform: uppercase; }
+        td { padding: 8px; border: 1px solid #e2e8f0; vertical-align: top; font-size: 10px; }
+        
+        .section-title { font-size: 13px; font-weight: bold; color: #1e3a8a; border-left: 4px solid #d97706; padding-left: 8px; margin-top: 25px; margin-bottom: 5px; text-transform: uppercase; page-break-after: avoid; }
+        .signatures { width: 100%; margin-top: 40px; page-break-inside: avoid; }
+        .signatures td { width: 33%; border: none; padding: 15px; text-align: center; }
+        .sign-line { border-top: 1px solid #333; margin-top: 50px; margin-bottom: 5px; }
+        .page-break { page-break-after: always; }
+        .footer { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; font-size: 8px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 5px; }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER -->
+    <div class="header">
+        <table>
+            <tr>
+                <td style="width: 90px;"><img src="{{ $logoData }}" class="logo-img" alt="TNT Logo"></td>
+                <td>
+                    <h1 class="company-name">TNT CONSTRUCTION & TRADING PLC</h1>
+                    <p class="company-sub">ICT Department — {{ ucfirst($report->type) }} Performance Report</p>
+                </td>
+                <td class="report-title" style="text-align: right;">
+                    <h2>{{ $report->report_no }}</h2>
+                    <p style="font-size: 9px; color: #64748b;">{{ $report->period_start->format('M d, Y') }} - {{ $report->period_end->format('M d, Y') }}</p>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- 1. KPIs -->
+    <div class="section-title">1. Executive KPI Summary</div>
+    <table>
+        <thead><tr><th style="width: 30%">KPI Metric</th><th style="width: 15%">Value</th><th style="width: 55%">Definition</th></tr></thead>
+        <tbody>
+            @foreach($report->snapshot_json as $key => $metric)
+            <tr>
+                <td style="font-weight: bold; color: #1e293b;">{{ ucwords(str_replace('_', ' ', $key)) }}</td>
+                <td>@if($metric['value'] === null) <span style="color: #94a3b8; font-style: italic;">No Data</span> @else <span style="font-size: 12px; font-weight: bold; color: #2563eb;">{{ is_numeric($metric['value']) ? number_format($metric['value'], 2) : $metric['value'] }}</span> @endif</td>
+                <td>{{ $metric['definition'] }}</td>
+            </tr>
+            @endforeach
+        </tbody>
+    </table>
+
+    <!-- 2. FINANCIALS -->
+    <div class="page-break"></div>
+    <div class="section-title">2. Financial Expenditures</div>
+    <table>
+        <thead><tr><th style="width: 15%">Date</th><th style="width: 25%">Category</th><th style="width: 40%">Description / Site</th><th style="width: 20%">Amount (ETB)</th></tr></thead>
+        <tbody>
+            @forelse($expenditures as $exp)
+            <tr><td>{{ $exp->expense_date->format('M d, Y') }}</td><td style="font-weight: bold;">{{ $exp->category }}</td><td>{{ $exp->description }} <br><span style="color:#64748b; font-size:9px;">Site: {{ $exp->project->name ?? 'Head Office' }}</span></td><td style="text-align: right; font-weight: bold; color: #dc2626;">{{ number_format($exp->amount, 2) }}</td></tr>
+            @empty
+            <tr><td colspan="4" style="text-align: center; color: #94a3b8;">No expenditures.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <!-- 3. ASSETS -->
+    <div class="section-title">3. New ICT Assets Registered</div>
+    <table>
+        <thead><tr><th style="width: 15%">Asset Code</th><th style="width: 30%">Asset Name</th><th style="width: 20%">Category</th><th style="width: 20%">Serial Number</th><th style="width: 15%">Cost (ETB)</th></tr></thead>
+        <tbody>
+            @forelse($newAssets as $asset)
+            <tr><td style="font-family: monospace;">{{ $asset->asset_code }}</td><td style="font-weight: bold;">{{ $asset->name }}</td><td>{{ $asset->category->name }}</td><td>{{ $asset->serial_no ?? 'N/A' }}</td><td style="text-align: right;">{{ number_format($asset->purchase_cost, 2) }}</td></tr>
+            @empty
+            <tr><td colspan="5" style="text-align: center; color: #94a3b8;">No assets registered.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <!-- 4. ERP -->
+    <div class="page-break"></div>
+    <div class="section-title">4. ERP Incidents & Support</div>
+    <table>
+        <thead><tr><th style="width: 25%">Department</th><th style="width: 15%">Module</th><th style="width: 40%">Issue Description</th><th style="width: 20%">Status</th></tr></thead>
+        <tbody>
+            @forelse($erpIncidents as $incident)
+            <tr>
+                <td style="font-weight: bold; color: #1e3a8a;">{{ $incident->department->name ?? 'General' }}</td>
+                <td>{{ $incident->module }}</td>
+                <td>{{ $incident->description }}</td>
+                <td>{{ $incident->solution ?? ucfirst($incident->status) }}</td>
+            </tr>
+            @empty
+            <tr><td colspan="4" style="text-align: center; color: #94a3b8;">No ERP incidents.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <!-- 5. HELPDESK -->
+    <div class="section-title">5. Helpdesk Support & SLA</div>
+    <table>
+        <thead><tr><th style="width: 15%">Ticket</th><th style="width: 20%">Department</th><th style="width: 20%">Location / Site</th><th style="width: 30%">Issue Description</th><th style="width: 15%">Status</th></tr></thead>
+        <tbody>
+            @forelse($tickets as $ticket)
+            <tr>
+                <td style="font-family: monospace;">{{ $ticket->ticket_no }}</td>
+                <td style="font-weight: bold; color: #1e3a8a;">{{ $ticket->department->name ?? 'N/A' }}</td>
+                <td>{{ $ticket->location->name ?? 'Head Office' }}</td>
+                <td>{{ Str::limit($ticket->description, 50) }}</td>
+                <td style="font-weight: bold; color: {{ in_array($ticket->status, ['resolved','closed']) ? '#16a34a' : '#ca8a04' }};">{{ ucfirst(str_replace('_', ' ', $ticket->status)) }}</td>
+            </tr>
+            @empty
+            <tr><td colspan="5" style="text-align: center; color: #94a3b8;">No tickets.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <!-- 6. MAINTENANCE -->
+    <div class="section-title">6. Maintenance & Repairs</div>
+    <table>
+        <thead><tr><th style="width: 15%">WO Number</th><th style="width: 40%">Asset / Problem</th><th style="width: 20%">Assigned Tech</th><th style="width: 25%">Status</th></tr></thead>
+        <tbody>
+            @forelse($maintenance as $wo)
+            <tr><td style="font-family: monospace;">{{ $wo->wo_number }}</td><td><strong>{{ $wo->asset->name }}</strong> <br><span style="color:#64748b; font-size:9px;">{{ Str::limit($wo->problem, 60) }}</span></td><td>{{ $wo->assignee->name ?? 'Unassigned' }}</td><td style="font-weight: bold; color: {{ in_array($wo->status, ['completed','verified']) ? '#16a34a' : '#ca8a04' }};">{{ ucfirst($wo->status) }}</td></tr>
+            @empty
+            <tr><td colspan="4" style="text-align: center; color: #94a3b8;">No maintenance.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <table class="signatures">
+        <tr>
+            <td><div class="sign-line"></div><div style="font-size: 10px; font-weight: bold;">Prepared By</div><div style="font-size: 9px; color: #64748b;">{{ $report->generator->name }}</div></td>
+            <td><div class="sign-line"></div><div style="font-size: 10px; font-weight: bold;">Reviewed By</div><div style="font-size: 9px; color: #64748b;">ICT Manager</div></td>
+            <td><div class="sign-line"></div><div style="font-size: 10px; font-weight: bold;">Approved By</div><div style="font-size: 9px; color: #64748b;">General Manager</div></td>
+        </tr>
+    </table>
+
+    <div class="footer">TNT Construction & Trading PLC — Confidential Report — Generated on {{ now()->format('M d, Y') }} by {{ auth()->user()->name }}</div>
+</body>
+</html>

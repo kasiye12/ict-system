@@ -1,0 +1,141 @@
+<?php
+namespace App\Http\Controllers;
+
+use App\Models\Department;
+use App\Models\Location;
+use App\Models\Ticket;
+use App\Models\TicketCategory;
+use App\Models\TicketHistory;
+use App\Models\User;
+use App\Notifications\NewTicketNotification;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\Rule;
+
+class TicketController extends Controller
+{
+    public function index(Request $request)
+    {
+        $query = Ticket::with(['requester', 'assignee', 'category', 'department', 'location'])
+            ->when($request->status, fn($q, $v) => $q->where('status', $v))
+            ->when($request->priority, fn($q, $v) => $q->where('priority', $v));
+
+        if (!auth()->user()->hasAnyRole(['Admin', 'ICT Manager', 'ICT Officer', 'ICT Technician'])) {
+            $query->where('requester_id', auth()->id());
+        }
+
+        $tickets = $query->latest()->paginate(15)->withQueryString();
+        return view('tickets.index', compact('tickets'));
+    }
+
+    public function create()
+    {
+        return view('tickets.create', [
+            'categories' => TicketCategory::orderBy('name')->get(),
+            'departments' => Department::orderBy('name')->get(),
+            'locations' => Location::orderBy('name')->get(),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        // STRICT VALIDATION
+        $data = $request->validate([
+            'ticket_category_id' => ['required', 'exists:ticket_categories,id'],
+            'department_id' => ['required', 'exists:departments,id'], // Now Required
+            'location_id' => ['required', 'exists:locations,id'],     // Now Required
+            'description' => ['required', 'string', 'min:15'],         // Requires at least 15 chars
+            'priority' => ['required', Rule::in(['low', 'medium', 'high', 'urgent'])],
+            'impact' => ['required', Rule::in(['low', 'medium', 'high', 'critical'])],
+        ], [
+            'department_id.required' => 'You must select your department.',
+            'location_id.required' => 'You must select your project site.',
+            'description.min' => 'Please write a detailed error description (at least 15 characters).'
+        ]);
+
+        $data['ticket_no'] = Ticket::nextNumber();
+        $data['requester_id'] = auth()->id();
+        $data['reported_at'] = now();
+        $data['status'] = 'open';
+
+        $ticket = Ticket::create($data);
+
+        TicketHistory::create([
+            'ticket_id' => $ticket->id, 'action' => 'created',
+            'to_status' => 'open', 'notes' => 'Ticket submitted by requester.', 'user_id' => auth()->id(),
+        ]);
+
+        // Send Email to Admins and Managers (Safely)
+        try {
+            $managers = User::role(['Admin', 'ICT Manager'])->get();
+            Notification::send($managers, new NewTicketNotification($ticket));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error("Email sending failed: " . $e->getMessage());
+        }
+
+        return redirect()->route('tickets.show', $ticket)
+            ->with('success', 'Ticket submitted successfully. The ICT team has been notified.');
+    }
+
+    public function show(Ticket $ticket)
+    {
+        if (!auth()->user()->hasAnyRole(['Admin', 'ICT Manager', 'ICT Officer', 'ICT Technician']) 
+            && $ticket->requester_id !== auth()->id() && $ticket->assigned_to !== auth()->id()) {
+            abort(403);
+        }
+
+        $ticket->load(['requester', 'assignee', 'category', 'history.user', 'department', 'location']);
+        $technicians = User::role(['Admin', 'ICT Manager', 'ICT Officer', 'ICT Technician'])->orderBy('name')->get();
+
+        return view('tickets.show', compact('ticket', 'technicians'));
+    }
+
+    public function update(Request $request, Ticket $ticket)
+    {
+        if (!auth()->user()->hasAnyRole(['Admin', 'ICT Manager', 'ICT Officer', 'ICT Technician'])) abort(403);
+
+        $data = $request->validate([
+            'status' => ['required', Rule::in(['open', 'assigned', 'in_progress', 'pending_user', 'resolved', 'closed', 'escalated'])],
+            'assigned_to' => ['nullable', 'exists:users,id'],
+            'root_cause' => ['nullable', 'string'],
+            'resolution' => ['nullable', 'string'],
+        ]);
+
+        $oldStatus = $ticket->status;
+        $updates = [];
+
+        if ($data['status'] !== $oldStatus) {
+            $updates['status'] = $data['status'];
+            if ($data['status'] === 'in_progress' && !$ticket->responded_at) $updates['responded_at'] = now();
+            if ($data['status'] === 'resolved' && !$ticket->resolved_at) $updates['resolved_at'] = now();
+            if ($data['status'] === 'closed' && !$ticket->closed_at) $updates['closed_at'] = now();
+        }
+
+        if ($request->has('assigned_to') && $request->assigned_to != $ticket->assigned_to) {
+            $updates['assigned_to'] = $request->assigned_to;
+            if ($data['status'] === 'open') $updates['status'] = 'assigned';
+        }
+
+        if ($request->filled('root_cause')) $updates['root_cause'] = $data['root_cause'];
+        if ($request->filled('resolution')) $updates['resolution'] = $data['resolution'];
+
+        if (!empty($updates)) {
+            $ticket->update($updates);
+            TicketHistory::create([
+                'ticket_id' => $ticket->id, 'action' => 'updated',
+                'from_status' => $oldStatus, 'to_status' => $updates['status'] ?? $oldStatus,
+                'notes' => 'Ticket updated by ' . auth()->user()->name, 'user_id' => auth()->id(),
+            ]);
+        }
+
+        return back()->with('success', 'Ticket updated successfully.');
+    }
+    
+    public function rate(Request $request, Ticket $ticket)
+    {
+        if ($ticket->requester_id !== auth()->id()) abort(403);
+        $request->validate(["rating" => "required|integer|min:1|max:5"]);
+        $ticket->update(["satisfaction_rating" => $request->rating]);
+        return back()->with("success", "Thank you for your feedback!");
+    }
+}
