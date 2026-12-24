@@ -23,6 +23,7 @@ class ReportExport implements WithMultipleSheets
             new InventorySheet($this->report),
             new BudgetSheet($this->report),
             new ErpSheet($this->report),
+            new TechnicianPerformanceSheet($this->report),
         ];
     }
 }
@@ -69,7 +70,7 @@ class ActivitiesSheet implements FromCollection, WithHeadings, WithTitle, WithSt
 class TicketsSheet implements FromCollection, WithHeadings, WithTitle, WithStyles, ShouldAutoSize
 {
     public function __construct(protected Report $report) {}
-    public function collection() { return \App\Models\Ticket::whereBetween('reported_at', [$this->report->period_start, $this->report->period_end])->with(['requester', 'category'])->get()->map(fn($t) => [$t->ticket_no, $t->requester->name, $t->category->name, $t->priority, $t->status]); }
+    public function collection() { return \App\Models\Ticket::whereDate('reported_at', '>=', $this->report->period_start)->whereDate('reported_at', '<=', $this->report->period_end)->with(['requester', 'category'])->get()->map(fn($t) => [$t->ticket_no, $t->requester->name, $t->category->name, $t->priority, $t->status]); }
     public function headings(): array { return ['Ticket No', 'Requester', 'Category', 'Priority', 'Status']; }
     public function title(): string { return 'Helpdesk Tickets'; }
     public function styles(Worksheet $sheet) { return [1 => ['font' => ['bold' => true], 'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => 'DBEAFE']]]]; }
@@ -97,10 +98,57 @@ class ErpSheet implements FromCollection, WithHeadings, WithTitle, WithStyles, S
 {
     public function __construct(protected Report $report) {}
     public function collection() { 
-        return \App\Models\ErpIncident::whereBetween('reported_at', [$this->report->period_start, $this->report->period_end])
+        return \App\Models\ErpIncident::whereDate('reported_at', '>=', $this->report->period_start)->whereDate('reported_at', '<=', $this->report->period_end)
             ->get()->map(fn($i) => [$i->reported_at->format('Y-m-d'), $i->module, $i->description, $i->solution ?? $i->status]); 
     }
     public function headings(): array { return ['Date', 'Module', 'Description', 'Solution / Status']; }
     public function title(): string { return 'ERP Incidents'; }
     public function styles(Worksheet $sheet) { return [1 => ['font' => ['bold' => true], 'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => 'DBEAFE']]]]; }
+}
+
+
+class TechnicianPerformanceSheet implements FromCollection, WithHeadings, WithTitle, WithStyles, ShouldAutoSize
+{
+    public function __construct(protected Report $report) {}
+
+    public function collection()
+    {
+        $ticketIds = \App\Models\Ticket::whereDate('reported_at', '>=', $this->report->period_start)->whereDate('reported_at', '<=', $this->report->period_end)
+            ->when($this->report->technician_id, fn ($q) => $q->where('assigned_to', $this->report->technician_id))->pluck('assigned_to');
+        $workOrderIds = \App\Models\WorkOrder::whereDate('reported_at', '>=', $this->report->period_start)->whereDate('reported_at', '<=', $this->report->period_end)
+            ->when($this->report->technician_id, fn ($q) => $q->where('assigned_to', $this->report->technician_id))->pluck('assigned_to');
+        $activityIds = \App\Models\Activity::whereDate('deadline', '>=', $this->report->period_start)->whereDate('deadline', '<=', $this->report->period_end)
+            ->when($this->report->technician_id, fn ($q) => $q->where('assigned_to', $this->report->technician_id))->pluck('assigned_to');
+
+        return \App\Models\User::whereIn('id', collect($ticketIds)->merge($workOrderIds)->merge($activityIds)->filter()->unique())
+            ->orderBy('name')->get()->map(function ($user) {
+                $tickets = \App\Models\Ticket::where('assigned_to', $user->id)->whereDate('reported_at', '>=', $this->report->period_start)->whereDate('reported_at', '<=', $this->report->period_end);
+                $orders = \App\Models\WorkOrder::where('assigned_to', $user->id)->whereDate('reported_at', '>=', $this->report->period_start)->whereDate('reported_at', '<=', $this->report->period_end);
+                $activities = \App\Models\Activity::where('assigned_to', $user->id)->whereDate('deadline', '>=', $this->report->period_start)->whereDate('deadline', '<=', $this->report->period_end);
+                return [
+                    $user->name,
+                    (clone $tickets)->count(),
+                    (clone $tickets)->whereIn('status', ['resolved', 'closed'])->count(),
+                    (clone $tickets)->whereNotIn('status', ['resolved', 'closed'])->count(),
+                    (clone $orders)->count(),
+                    (clone $orders)->whereIn('status', ['completed', 'verified'])->count(),
+                    (clone $activities)->count(),
+                    (clone $activities)->where('status', 'completed')->count(),
+                    (clone $orders)->sum('downtime_minutes'),
+                    (clone $orders)->sum(\DB::raw('labor_cost + parts_cost + service_cost')),
+                ];
+            });
+    }
+
+    public function headings(): array
+    {
+        return ['Technician', 'Tickets Assigned', 'Tickets Resolved', 'Tickets Open', 'Work Orders', 'Maintenance Completed', 'Activities Assigned', 'Activities Completed', 'Downtime (min)', 'Maintenance Cost (ETB)'];
+    }
+
+    public function title(): string { return 'Technician Performance'; }
+
+    public function styles(Worksheet $sheet)
+    {
+        return [1 => ['font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']], 'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '2563EB']]]];
+    }
 }

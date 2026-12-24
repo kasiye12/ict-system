@@ -1,0 +1,7 @@
+[23-Dec-2026 13:58:41 UTC] PHP Fatal error:  Uncaught RuntimeException: Composer detected issues in your platform: Your Composer dependencies require a PHP version ">= 8.4.1". You are running 8.3.38. in /home/tntconnx/ict.tnt-constructions.com/vendor/composer/platform_check.php:26
+Stack trace:
+#0 /home/tntconnx/ict.tnt-constructions.com/vendor/composer/autoload_real.php(25): require()
+#1 /home/tntconnx/ict.tnt-constructions.com/vendor/autoload.php(22): ComposerAutoloaderInit57016b938f0f74b3e7ca454164387033::getLoader()
+#2 /home/tntconnx/ict.tnt-constructions.com/artisan(10): require('/home/tntconnx/...')
+#3 {main}
+  thrown in /home/tntconnx/ict.tnt-constructions.com/vendor/composer/platform_check.php on line 26

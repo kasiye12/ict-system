@@ -69,6 +69,7 @@
                         <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Report No</th>
                         <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Type</th>
                         <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Period</th>
+                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Technician</th>
                         <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Status</th>
                         <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Exports</th>
                     </tr>
@@ -79,6 +80,7 @@
                         <td class="px-6 py-4 font-mono font-medium text-gray-900">{{ $report->report_no }}</td>
                         <td class="px-6 py-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-brand-100 text-brand-800">{{ ucfirst($report->type) }}</span></td>
                         <td class="px-6 py-4 text-sm text-gray-600">{{ $report->period_start->format('M d, Y') }} - {{ $report->period_end->format('M d, Y') }}</td>
+                        <td class="px-6 py-4 text-sm text-gray-600">{{ $report->technician->name ?? 'All technicians' }}</td>
                         <td class="px-6 py-4">
                             <span class="px-2.5 py-0.5 rounded-full text-xs font-medium {{ $report->status === 'approved' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800' }}">{{ ucfirst($report->status) }}</span>
                         </td>
@@ -88,7 +90,7 @@
                         </td>
                     </tr>
                     @empty
-                    <tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">No reports generated yet.</td></tr>
+                    <tr><td colspan="6" class="px-6 py-8 text-center text-gray-500">No reports generated yet.</td></tr>
                     @endforelse
                 </tbody>
             </table>

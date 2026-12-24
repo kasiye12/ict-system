@@ -21,6 +21,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\MaintenanceController;
+use App\Http\Controllers\OutsourcedMaintenanceController;
 use App\Http\Controllers\FieldWorkController;
 use Illuminate\Support\Facades\Route;
 
@@ -38,6 +39,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Maintenance & Field Work
     Route::get('maintenance', [MaintenanceController::class, 'index'])->name('maintenance.index');
     Route::post('maintenance/{asset}/log', [MaintenanceController::class, 'logMaintenance'])->name('maintenance.log');
+    Route::get('outsourced-maintenance', [OutsourcedMaintenanceController::class, 'index'])->name('outsourced-maintenance.index');
+    Route::post('outsourced-maintenance', [OutsourcedMaintenanceController::class, 'store'])->name('outsourced-maintenance.store');
+    Route::put('outsourced-maintenance/{outsourcedMaintenance}', [OutsourcedMaintenanceController::class, 'update'])->name('outsourced-maintenance.update');
     Route::get('field-repair', [FieldWorkController::class, 'create'])->name('field.create');
     Route::post('field-repair', [FieldWorkController::class, 'store'])->name('field.store');
 

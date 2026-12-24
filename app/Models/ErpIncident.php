@@ -7,6 +7,7 @@ class ErpIncident extends Model
 {
     protected $fillable = [
         'department_id',
+        'assigned_to',
         'module', 
         'quantity',
         'description', 
@@ -20,6 +21,11 @@ class ErpIncident extends Model
         'reported_at' => 'datetime', 
         'resolved_at' => 'datetime'
     ];
+
+    public function assignee()
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
+    }
 
     public function department()
     {

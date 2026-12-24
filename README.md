@@ -58,3 +58,17 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
 # ict-system
+
+## Demo preventive-maintenance records and searchable dropdowns
+
+The default `DatabaseSeeder` now runs `SamplePreventiveMaintenanceSeeder` after the role/permission seeder. It creates clearly-labelled `DEMO-*` department, branch, location, project, technician and asset records. Two sample assets are due/overdue so the Preventive Maintenance page has realistic example rows; the other examples demonstrate assets with upcoming maintenance dates. The seeder uses `firstOrCreate`, so running it again does not duplicate or overwrite these records.
+
+To add the demo records to an existing database without reseeding the rest of the system:
+
+```bash
+php artisan db:seed --class=SamplePreventiveMaintenanceSeeder
+```
+
+All standard HTML select controls are enhanced with Tom Select search, including project, department, location, user, technician, category and status selectors. Selects added dynamically by Alpine are enhanced as well. The maintenance due-date calculation is performed in PHP so the dashboard works with SQLite as well as MySQL.
+
+The demonstration technician is `demo.technician@example.test`; it is not intended as a login account and receives a randomly generated password.

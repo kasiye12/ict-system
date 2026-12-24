@@ -9,6 +9,7 @@ use App\Models\Ticket;
 use App\Models\WorkOrder;
 use App\Models\Asset;
 use App\Models\Expenditure;
+use App\Models\User;
 use App\Services\KpiService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -20,13 +21,17 @@ class ReportController extends Controller
 {
     public function index()
     {
-        $reports = Report::with('generator')->latest()->paginate(15);
+        $reports = Report::with(['generator', 'technician'])->latest()->paginate(15);
         return view('reports.index', compact('reports'));
     }
 
     public function create()
     {
-        return view('reports.create');
+        $technicians = User::query()->where(function ($query) {
+            $query->role('ICT Technician')->orWhereHas('roles', fn ($q) => $q->whereIn('name', ['ICT Officer', 'ICT Manager', 'Admin']));
+        })->where('is_active', true)->orderBy('name')->get(['id', 'name', 'email']);
+
+        return view('reports.create', compact('technicians'));
     }
 
     public function generate(Request $request)
@@ -35,6 +40,7 @@ class ReportController extends Controller
             'type' => ['required', Rule::in(['weekly', 'monthly', 'quarterly', 'yearly'])],
             'period_start' => ['required', 'date'],
             'period_end' => ['required', 'date', 'after_or_equal:period_start'],
+            'technician_id' => ['nullable', 'exists:users,id'],
         ]);
 
         $start = Carbon::parse($data['period_start'])->startOfDay();
@@ -49,6 +55,7 @@ class ReportController extends Controller
             'period_end' => $end,
             'status' => 'draft',
             'generated_by' => auth()->id(),
+            'technician_id' => $data['technician_id'] ?? null,
             'version' => 1,
             'snapshot_json' => $kpi->summary(),
         ]);
@@ -61,26 +68,44 @@ class ReportController extends Controller
         $report->load(['generator', 'approver']);
         
         // Fetch relationships including Department and Location
-        $erpIncidents = ErpIncident::with('department')->whereBetween('reported_at', [$report->period_start, $report->period_end])->get();
-        $tickets = Ticket::with(['requester', 'department', 'location'])->whereBetween('reported_at', [$report->period_start, $report->period_end])->get();
-        $maintenance = WorkOrder::with(['asset', 'assignee'])->whereBetween('reported_at', [$report->period_start, $report->period_end])->get();
+        $erpIncidents = ErpIncident::with('department')->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end)->get();
+        $ticketsQuery = Ticket::with(['requester', 'department', 'location', 'assignee'])->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
+        $maintenanceQuery = WorkOrder::with(['asset', 'assignee'])->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
+        $activitiesQuery = Activity::with(['category', 'assignee'])->whereDate('deadline', '>=', $report->period_start)->whereDate('deadline', '<=', $report->period_end);
+        if ($report->technician_id) {
+            $ticketsQuery->where('assigned_to', $report->technician_id);
+            $maintenanceQuery->where('assigned_to', $report->technician_id);
+            $activitiesQuery->where('assigned_to', $report->technician_id);
+        }
+        $tickets = $ticketsQuery->get();
+        $maintenance = $maintenanceQuery->get();
+        $activities = $activitiesQuery->get();
         $newAssets = Asset::with('category')->whereBetween('created_at', [$report->period_start, $report->period_end])->get();
         $expenditures = Expenditure::with('project')->whereBetween('expense_date', [$report->period_start, $report->period_end])->get();
-        $activities = Activity::with(['category', 'assignee'])->whereBetween('deadline', [$report->period_start, $report->period_end])->get();
+        $technicianSummary = $this->technicianSummary($report);
         
-        return view('reports.show', compact('report', 'erpIncidents', 'tickets', 'maintenance', 'newAssets', 'expenditures', 'activities'));
+        return view('reports.show', compact('report', 'erpIncidents', 'tickets', 'maintenance', 'newAssets', 'expenditures', 'activities', 'technicianSummary'));
     }
 
     public function pdf(Report $report)
     {
         $report->load(['generator', 'approver']);
         
-        $erpIncidents = ErpIncident::with('department')->whereBetween('reported_at', [$report->period_start, $report->period_end])->get();
-        $tickets = Ticket::with(['requester', 'department', 'location'])->whereBetween('reported_at', [$report->period_start, $report->period_end])->get();
-        $maintenance = WorkOrder::with(['asset', 'assignee'])->whereBetween('reported_at', [$report->period_start, $report->period_end])->get();
+        $erpIncidents = ErpIncident::with('department')->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end)->get();
+        $ticketsQuery = Ticket::with(['requester', 'department', 'location', 'assignee'])->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
+        $maintenanceQuery = WorkOrder::with(['asset', 'assignee'])->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
+        $activitiesQuery = Activity::with(['category', 'assignee'])->whereDate('deadline', '>=', $report->period_start)->whereDate('deadline', '<=', $report->period_end);
+        if ($report->technician_id) {
+            $ticketsQuery->where('assigned_to', $report->technician_id);
+            $maintenanceQuery->where('assigned_to', $report->technician_id);
+            $activitiesQuery->where('assigned_to', $report->technician_id);
+        }
+        $tickets = $ticketsQuery->get();
+        $maintenance = $maintenanceQuery->get();
+        $activities = $activitiesQuery->get();
         $newAssets = Asset::with('category')->whereBetween('created_at', [$report->period_start, $report->period_end])->get();
         $expenditures = Expenditure::with('project')->whereBetween('expense_date', [$report->period_start, $report->period_end])->get();
-        $activities = Activity::with(['category', 'assignee'])->whereBetween('deadline', [$report->period_start, $report->period_end])->get();
+        $technicianSummary = $this->technicianSummary($report);
 
         $logoPath = public_path(\App\Models\Setting::get('company_logo', 'images/tnt-logo.jpg'));
         $logoData = "";
@@ -88,7 +113,7 @@ class ReportController extends Controller
             $logoData = "data:image/" . pathinfo($logoPath, PATHINFO_EXTENSION) . ";base64," . base64_encode(file_get_contents($logoPath));
         }
 
-        $pdf = Pdf::loadView('reports.pdf', compact('report', 'erpIncidents', 'tickets', 'maintenance', 'newAssets', 'expenditures', 'activities', 'logoData'))
+        $pdf = Pdf::loadView('reports.pdf', compact('report', 'erpIncidents', 'tickets', 'maintenance', 'newAssets', 'expenditures', 'activities', 'technicianSummary', 'logoData'))
             ->setPaper('a4', 'landscape')
             ->setOptions(['defaultFont' => 'sans-serif', 'isHtml5ParserEnabled' => true, 'isRemoteEnabled' => true]);
 
@@ -98,6 +123,44 @@ class ReportController extends Controller
     public function excel(Report $report)
     {
         return Excel::download(new ReportExport($report), "TNT_ICT_{$report->report_no}.xlsx");
+    }
+
+
+    /** Build a ten-column workload/performance summary grouped by assigned technician. */
+    private function technicianSummary(Report $report)
+    {
+        $ticketQuery = Ticket::whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
+        $workOrderQuery = WorkOrder::whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
+        $activityQuery = Activity::whereDate('deadline', '>=', $report->period_start)->whereDate('deadline', '<=', $report->period_end);
+
+        if ($report->technician_id) {
+            $ticketQuery->where('assigned_to', $report->technician_id);
+            $workOrderQuery->where('assigned_to', $report->technician_id);
+            $activityQuery->where('assigned_to', $report->technician_id);
+        }
+
+        $ids = collect($ticketQuery->pluck('assigned_to'))
+            ->merge($workOrderQuery->pluck('assigned_to'))
+            ->merge($activityQuery->pluck('assigned_to'))
+            ->filter()->unique()->values();
+
+        return User::whereIn('id', $ids)->orderBy('name')->get()->map(function ($technician) use ($report) {
+            $tickets = Ticket::where('assigned_to', $technician->id)->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
+            $workOrders = WorkOrder::where('assigned_to', $technician->id)->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
+            $activities = Activity::where('assigned_to', $technician->id)->whereDate('deadline', '>=', $report->period_start)->whereDate('deadline', '<=', $report->period_end);
+            return (object) [
+                'technician' => $technician->name,
+                'tickets_assigned' => (clone $tickets)->count(),
+                'tickets_resolved' => (clone $tickets)->whereIn('status', ['resolved', 'closed'])->count(),
+                'tickets_open' => (clone $tickets)->whereNotIn('status', ['resolved', 'closed'])->count(),
+                'work_orders' => (clone $workOrders)->count(),
+                'maintenance_completed' => (clone $workOrders)->whereIn('status', ['completed', 'verified'])->count(),
+                'activities_assigned' => (clone $activities)->count(),
+                'activities_completed' => (clone $activities)->where('status', 'completed')->count(),
+                'downtime_minutes' => (clone $workOrders)->sum('downtime_minutes'),
+                'maintenance_cost' => (clone $workOrders)->sum(\DB::raw('labor_cost + parts_cost + service_cost')),
+            ];
+        });
     }
 
     public function approve(Report $report)

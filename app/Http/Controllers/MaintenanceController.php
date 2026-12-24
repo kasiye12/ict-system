@@ -11,13 +11,13 @@ class MaintenanceController extends Controller
     public function index()
     {
         // Assets where PM is due or overdue
-        $dueAssets = Asset::with(['category', 'custodian', 'location'])
+        // Evaluate due dates in PHP so this works consistently with SQLite and MySQL.
+        $dueAssets = Asset::with(['category', 'custodian', 'location', 'department'])
             ->where('status', 'in_service')
-            ->where(function($query) {
-                $query->whereNull('last_maintenance_date')
-                      ->orWhereRaw('DATE_ADD(last_maintenance_date, INTERVAL maintenance_interval_days DAY) <= CURDATE()');
-            })
-            ->get();
+            ->orderBy('name')
+            ->get()
+            ->filter(fn (Asset $asset) => $asset->isMaintenanceDue())
+            ->values();
 
         return view('maintenance.index', compact('dueAssets'));
     }

@@ -60,6 +60,19 @@
         </tbody>
     </table>
 
+    <!-- TECHNICIAN PERFORMANCE -->
+    <div class="section-title">2. Technician Performance & Workload (10 Indicators)</div>
+    <table>
+        <thead><tr><th>Technician</th><th>Tickets Assigned</th><th>Resolved</th><th>Open</th><th>Work Orders</th><th>Maint. Completed</th><th>Activities</th><th>Activities Done</th><th>Downtime (min)</th><th>Maint. Cost (ETB)</th></tr></thead>
+        <tbody>
+            @forelse($technicianSummary as $row)
+            <tr><td>{{ $row->technician }}</td><td>{{ $row->tickets_assigned }}</td><td>{{ $row->tickets_resolved }}</td><td>{{ $row->tickets_open }}</td><td>{{ $row->work_orders }}</td><td>{{ $row->maintenance_completed }}</td><td>{{ $row->activities_assigned }}</td><td>{{ $row->activities_completed }}</td><td>{{ number_format($row->downtime_minutes) }}</td><td>{{ number_format($row->maintenance_cost, 2) }}</td></tr>
+            @empty
+            <tr><td colspan="10" style="text-align:center">No technician work assigned in this period.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
     <!-- 2. FINANCIALS -->
     <div class="page-break"></div>
     <div class="section-title">2. Financial Expenditures</div>

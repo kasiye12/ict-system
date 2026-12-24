@@ -30,6 +30,34 @@
         @endforeach
     </div>
 
+    <!-- Technician Performance: ten report columns -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="px-6 py-4 bg-gray-50 border-b border-gray-100">
+            <h3 class="font-bold text-lg">Technician Performance & Workload ({{ $technicianSummary->count() }})</h3>
+            <p class="text-xs text-gray-500 mt-1">{{ $report->technician?->name ? 'Filtered technician: '.$report->technician->name : 'All assigned technicians' }}</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 text-xs">
+                <thead class="bg-gray-50"><tr>
+                    @foreach(['Technician','Tickets Assigned','Tickets Resolved','Tickets Open','Work Orders','Maintenance Completed','Activities Assigned','Activities Completed','Downtime (min)','Maintenance Cost (ETB)'] as $heading)
+                        <th class="px-3 py-3 text-left font-semibold text-gray-600 whitespace-nowrap">{{ $heading }}</th>
+                    @endforeach
+                </tr></thead>
+                <tbody class="divide-y divide-gray-100">
+                    @forelse($technicianSummary as $row)
+                    <tr>
+                        <td class="px-3 py-3 font-semibold whitespace-nowrap">{{ $row->technician }}</td>
+                        <td class="px-3 py-3">{{ $row->tickets_assigned }}</td><td class="px-3 py-3">{{ $row->tickets_resolved }}</td><td class="px-3 py-3">{{ $row->tickets_open }}</td>
+                        <td class="px-3 py-3">{{ $row->work_orders }}</td><td class="px-3 py-3">{{ $row->maintenance_completed }}</td><td class="px-3 py-3">{{ $row->activities_assigned }}</td><td class="px-3 py-3">{{ $row->activities_completed }}</td><td class="px-3 py-3">{{ number_format($row->downtime_minutes) }}</td><td class="px-3 py-3">{{ number_format($row->maintenance_cost, 2) }}</td>
+                    </tr>
+                    @empty
+                    <tr><td colspan="10" class="px-4 py-6 text-center text-gray-500">No technician work was assigned during this reporting period.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <!-- ERP Incidents -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div class="px-6 py-4 bg-gray-50 border-b border-gray-100"><h3 class="font-bold text-lg">ERP Support & Incidents ({{ $erpIncidents->count() }})</h3></div>

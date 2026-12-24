@@ -19,7 +19,19 @@ class NewTicketNotification extends Notification
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return ['database', 'mail'];
+    }
+
+    public function toDatabase(object $notifiable): array
+    {
+        return [
+            'title' => 'New help desk request',
+            'message' => $this->ticket->ticket_no . ' was submitted by ' . $this->ticket->requester->name . ' and is waiting for review.',
+            'url' => route('tickets.show', $this->ticket),
+            'type' => 'ticket_created',
+            'ticket_id' => $this->ticket->id,
+            'ticket_no' => $this->ticket->ticket_no,
+        ];
     }
 
     public function toMail(object $notifiable): MailMessage

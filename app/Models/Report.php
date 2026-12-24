@@ -7,7 +7,7 @@ class Report extends Model
 {
     protected $fillable = [
         'report_no', 'type', 'period_start', 'period_end', 'status',
-        'generated_by', 'approved_by', 'approved_at', 'version', 'snapshot_json'
+        'generated_by', 'technician_id', 'approved_by', 'approved_at', 'version', 'snapshot_json'
     ];
 
     protected $casts = [
@@ -24,6 +24,11 @@ class Report extends Model
     }
 
     // The user who approved the report
+    public function technician()
+    {
+        return $this->belongsTo(User::class, 'technician_id');
+    }
+
     public function approver()
     {
         return $this->belongsTo(User::class, 'approved_by');

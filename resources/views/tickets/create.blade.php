@@ -8,7 +8,7 @@
     <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 flex gap-3">
         <svg class="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         <div class="text-sm text-blue-800">
-            <strong>Important:</strong> Please select your exact Department and Project Site. This ensures the right ICT Technician is dispatched to your location.
+            <strong>Important:</strong> Your department is automatically assigned from your employee profile. Select your project site and describe the issue so the ICT team can dispatch the right technician.
         </div>
     </div>
 
@@ -29,12 +29,21 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
                     <label class="label-text">Your Department <span class="text-red-500">*</span></label>
-                    <select name="department_id" required class="input-field">
-                        <option value="">Select Department...</option>
-                        @foreach($departments as $d)
-                            <option value="{{ $d->id }}" @selected(old('department_id')==$d->id)>{{ $d->name }}</option>
-                        @endforeach
-                    </select>
+                    @if($canChooseDepartment)
+                        <select name="department_id" required class="input-field">
+                            <option value="">Select Department...</option>
+                            @foreach($departments as $d)
+                                <option value="{{ $d->id }}" @selected(old('department_id', $selectedDepartment)==$d->id)>{{ $d->name }}</option>
+                            @endforeach
+                        </select>
+                    @else
+                        <div class="input-field flex min-h-11 items-center justify-between bg-slate-50 text-slate-700" aria-readonly="true">
+                            <span>{{ auth()->user()->department?->name ?? 'Department not assigned' }}</span>
+                            <span class="text-xs font-semibold text-emerald-700">Automatically assigned</span>
+                        </div>
+                        <input type="hidden" name="department_id" value="{{ $selectedDepartment }}">
+                        <p class="mt-1 text-xs text-slate-500">Your department is taken from your employee profile and cannot be changed here.</p>
+                    @endif
                 </div>
                 <div>
                     <label class="label-text">Project Site / Location <span class="text-red-500">*</span></label>

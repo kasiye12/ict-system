@@ -19,7 +19,8 @@ class NotificationController extends Controller
                     'message' => $notif->data['message'] ?? '',
                     'url' => $notif->data['url'] ?? '#',
                     'time' => $notif->created_at->diffForHumans(),
-                    'type' => str_contains(strtolower($notif->data['title'] ?? ''), 'stock') ? 'warning' : 'info'
+                    'type' => $notif->data['type'] ?? (str_contains(strtolower($notif->data['title'] ?? ''), 'stock') ? 'warning' : 'info'),
+                    'unread' => is_null($notif->read_at)
                 ];
             })
         ]);

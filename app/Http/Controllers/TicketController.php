@@ -8,6 +8,7 @@ use App\Models\TicketCategory;
 use App\Models\TicketHistory;
 use App\Models\User;
 use App\Notifications\NewTicketNotification;
+use App\Notifications\TicketWorkflowNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
@@ -30,9 +31,14 @@ class TicketController extends Controller
 
     public function create()
     {
+        $user = auth()->user();
+        $canChooseDepartment = $user->hasAnyRole(['Admin', 'ICT Manager', 'ICT Officer', 'ICT Technician']);
+
         return view('tickets.create', [
             'categories' => TicketCategory::orderBy('name')->get(),
-            'departments' => Department::orderBy('name')->get(),
+            'departments' => $canChooseDepartment ? Department::orderBy('name')->get() : collect([$user->department])->filter(),
+            'selectedDepartment' => $user->department_id,
+            'canChooseDepartment' => $canChooseDepartment,
             'locations' => Location::orderBy('name')->get(),
         ]);
     }
@@ -40,10 +46,13 @@ class TicketController extends Controller
     public function store(Request $request)
     {
         // STRICT VALIDATION
+        $user = $request->user();
+        $canChooseDepartment = $user->hasAnyRole(['Admin', 'ICT Manager', 'ICT Officer', 'ICT Technician']);
+
         $data = $request->validate([
             'ticket_category_id' => ['required', 'exists:ticket_categories,id'],
-            'department_id' => ['required', 'exists:departments,id'], // Now Required
-            'location_id' => ['required', 'exists:locations,id'],     // Now Required
+            'department_id' => [$canChooseDepartment ? 'required' : 'nullable', 'exists:departments,id'],
+            'location_id' => ['required', 'exists:locations,id'],
             'description' => ['required', 'string', 'min:15'],         // Requires at least 15 chars
             'priority' => ['required', Rule::in(['low', 'medium', 'high', 'urgent'])],
             'impact' => ['required', Rule::in(['low', 'medium', 'high', 'critical'])],
@@ -52,6 +61,12 @@ class TicketController extends Controller
             'location_id.required' => 'You must select your project site.',
             'description.min' => 'Please write a detailed error description (at least 15 characters).'
         ]);
+
+        // Department is authoritative from the signed-in employee account.
+        if (! $canChooseDepartment) {
+            abort_if(! $user->department_id, 422, 'Your user account has no department assigned. Please contact ICT.');
+            $data['department_id'] = $user->department_id;
+        }
 
         $data['ticket_no'] = Ticket::nextNumber();
         $data['requester_id'] = auth()->id();
@@ -120,12 +135,43 @@ class TicketController extends Controller
         if ($request->filled('resolution')) $updates['resolution'] = $data['resolution'];
 
         if (!empty($updates)) {
+            $oldAssigneeId = $ticket->assigned_to;
             $ticket->update($updates);
+            $ticket->refresh();
+
             TicketHistory::create([
                 'ticket_id' => $ticket->id, 'action' => 'updated',
-                'from_status' => $oldStatus, 'to_status' => $updates['status'] ?? $oldStatus,
+                'from_status' => $oldStatus, 'to_status' => $ticket->status,
                 'notes' => 'Ticket updated by ' . auth()->user()->name, 'user_id' => auth()->id(),
             ]);
+
+            // Notify only the newly assigned technician.
+            if ($ticket->assigned_to && (string) $ticket->assigned_to !== (string) $oldAssigneeId
+                && (int) $ticket->assigned_to !== (int) auth()->id()) {
+                $assignee = User::find($ticket->assigned_to);
+                if ($assignee) {
+                    $assignee->notify(new TicketWorkflowNotification(
+                        $ticket, 'New task assigned to you',
+                        'You have been assigned help desk request ' . $ticket->ticket_no . '.',
+                        'ticket_assigned', auth()->user()->name
+                    ));
+                }
+            }
+
+            // Status updates are delivered only to this ticket's original requester.
+            if ($ticket->status !== $oldStatus && $ticket->requester_id
+                && (int) $ticket->requester_id !== (int) auth()->id()) {
+                $requester = User::find($ticket->requester_id);
+                if ($requester) {
+                    $requester->notify(new TicketWorkflowNotification(
+                        $ticket, 'Your request status was updated',
+                        'Your help desk request ' . $ticket->ticket_no . ' changed from '
+                            . str_replace('_', ' ', ucfirst($oldStatus)) . ' to '
+                            . str_replace('_', ' ', ucfirst($ticket->status)) . '.',
+                        'ticket_status', auth()->user()->name
+                    ));
+                }
+            }
         }
 
         return back()->with('success', 'Ticket updated successfully.');
