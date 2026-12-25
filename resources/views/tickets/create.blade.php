@@ -25,6 +25,20 @@
                 </div>
             @endif
 
+            <!-- Employee details are taken from the authenticated account. No quantity field is part of a service request. -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div>
+                    <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Requesting Employee</div>
+                    <div class="mt-1 font-semibold text-slate-800">{{ auth()->user()->name }}</div>
+                    <div class="text-xs text-slate-500">{{ auth()->user()->email }}</div>
+                </div>
+                <div>
+                    <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Employee Department</div>
+                    <div class="mt-1 font-semibold text-slate-800">{{ auth()->user()->department?->name ?? 'Not assigned' }}</div>
+                    <div class="text-xs text-emerald-700">Automatically loaded from your employee profile</div>
+                </div>
+            </div>
+
             <!-- Mandatory Fields -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>

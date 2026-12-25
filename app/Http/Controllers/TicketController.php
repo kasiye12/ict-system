@@ -19,7 +19,14 @@ class TicketController extends Controller
     {
         $query = Ticket::with(['requester', 'assignee', 'category', 'department', 'location'])
             ->when($request->status, fn($q, $v) => $q->where('status', $v))
-            ->when($request->priority, fn($q, $v) => $q->where('priority', $v));
+            ->when($request->priority, fn($q, $v) => $q->where('priority', $v))
+            ->when($request->q, function ($q, $value) {
+                $value = trim($value);
+                $q->where(function ($inner) use ($value) {
+                    $inner->where('ticket_no', 'like', '%'.$value.'%')
+                        ->orWhere('description', 'like', '%'.$value.'%');
+                });
+            });
 
         if (!auth()->user()->hasAnyRole(['Admin', 'ICT Manager', 'ICT Officer', 'ICT Technician'])) {
             $query->where('requester_id', auth()->id());
@@ -64,7 +71,9 @@ class TicketController extends Controller
 
         // Department is authoritative from the signed-in employee account.
         if (! $canChooseDepartment) {
-            abort_if(! $user->department_id, 422, 'Your user account has no department assigned. Please contact ICT.');
+            if (! $user->department_id) {
+                return back()->withInput()->withErrors(['department_id' => 'Your employee profile has no department assigned. Please contact ICT before submitting a request.']);
+            }
             $data['department_id'] = $user->department_id;
         }
 
@@ -177,6 +186,30 @@ class TicketController extends Controller
         return back()->with('success', 'Ticket updated successfully.');
     }
     
+    /** Employee confirms that a resolved request is working and closes it. */
+    public function confirmResolution(Ticket $ticket)
+    {
+        abort_unless((int) $ticket->requester_id === (int) auth()->id(), 403);
+        abort_unless($ticket->status === 'resolved', 422, 'Only resolved requests can be confirmed.');
+
+        $ticket->update([
+            'status' => 'closed',
+            'user_confirmed_at' => now(),
+            'closed_at' => now(),
+        ]);
+
+        TicketHistory::create([
+            'ticket_id' => $ticket->id,
+            'action' => 'employee_confirmed',
+            'from_status' => 'resolved',
+            'to_status' => 'closed',
+            'notes' => 'Employee confirmed that the issue was resolved.',
+            'user_id' => auth()->id(),
+        ]);
+
+        return back()->with('success', 'Thank you. Your request has been confirmed and closed.');
+    }
+
     public function rate(Request $request, Ticket $ticket)
     {
         if ($ticket->requester_id !== auth()->id()) abort(403);

@@ -45,6 +45,22 @@
         </table>
     </div>
 
+    <div class="section-title">Executive Management Brief</div>
+    <p>{{ $executiveSummary['period_observation'] }}</p>
+    <table>
+        <thead><tr><th>Management Indicator</th><th>Reported Result</th><th>Context</th></tr></thead>
+        <tbody>
+            <tr><td>Helpdesk tickets</td><td>{{ $executiveSummary['tickets_total'] }}</td><td>{{ $executiveSummary['tickets_resolved'] }} resolved; {{ $executiveSummary['tickets_open'] }} open</td></tr>
+            <tr><td>Maintenance work orders</td><td>{{ $executiveSummary['maintenance_total'] }}</td><td>{{ $executiveSummary['maintenance_completed'] }} completed or verified</td></tr>
+            <tr><td>Field service activities</td><td>{{ $executiveSummary['field_service_total'] }}</td><td>{{ $executiveSummary['field_service_completed'] }} completed or verified</td></tr>
+            <tr><td>Department activities</td><td>{{ $executiveSummary['activities_total'] }}</td><td>{{ $executiveSummary['activities_completed'] }} completed</td></tr>
+            <tr><td>New ICT assets</td><td>{{ $executiveSummary['assets_registered'] }}</td><td>Registered during this reporting period</td></tr>
+            <tr><td>ERP incidents</td><td>{{ $executiveSummary['erp_incidents'] }}</td><td>Recorded during this reporting period</td></tr>
+            <tr><td>ICT expenditure</td><td>{{ number_format($executiveSummary['expenditure_total'], 2) }} ETB</td><td>Recorded expenditure during this period</td></tr>
+        </tbody>
+    </table>
+    <p style="font-size:9px;color:#64748b;">Management note: figures represent records available in the ICT system for the stated period. They should be interpreted alongside operational context and any work not recorded in the system.</p>
+
     <!-- 1. KPIs -->
     <div class="section-title">1. Executive KPI Summary</div>
     <table>
@@ -75,7 +91,7 @@
 
     <!-- 2. FINANCIALS -->
     <div class="page-break"></div>
-    <div class="section-title">2. Financial Expenditures</div>
+    <div class="section-title">3. Financial Expenditures</div>
     <table>
         <thead><tr><th style="width: 15%">Date</th><th style="width: 25%">Category</th><th style="width: 40%">Description / Site</th><th style="width: 20%">Amount (ETB)</th></tr></thead>
         <tbody>
@@ -88,7 +104,7 @@
     </table>
 
     <!-- 3. ASSETS -->
-    <div class="section-title">3. New ICT Assets Registered</div>
+    <div class="section-title">4. New ICT Assets Registered</div>
     <table>
         <thead><tr><th style="width: 15%">Asset Code</th><th style="width: 30%">Asset Name</th><th style="width: 20%">Category</th><th style="width: 20%">Serial Number</th><th style="width: 15%">Cost (ETB)</th></tr></thead>
         <tbody>
@@ -102,7 +118,7 @@
 
     <!-- 4. ERP -->
     <div class="page-break"></div>
-    <div class="section-title">4. ERP Incidents & Support</div>
+    <div class="section-title">5. ERP Incidents & Support</div>
     <table>
         <thead><tr><th style="width: 25%">Department</th><th style="width: 15%">Module</th><th style="width: 40%">Issue Description</th><th style="width: 20%">Status</th></tr></thead>
         <tbody>
@@ -119,27 +135,43 @@
         </tbody>
     </table>
 
-    <!-- 5. HELPDESK -->
-    <div class="section-title">5. Helpdesk Support & SLA</div>
+    <!-- FIELD SERVICE ACTIVITY -->
+    <div class="section-title">Field Service Activity</div>
     <table>
-        <thead><tr><th style="width: 15%">Ticket</th><th style="width: 20%">Department</th><th style="width: 20%">Location / Site</th><th style="width: 30%">Issue Description</th><th style="width: 15%">Status</th></tr></thead>
+        <thead><tr><th>Work Order</th><th>Asset</th><th>Type</th><th>Issue / Problem</th><th>Solution / Work Performed</th><th>Technician</th><th>Downtime (min)</th><th>Status</th></tr></thead>
+        <tbody>
+            @forelse($fieldServiceActivities as $fieldActivity)
+            <tr><td>{{ $fieldActivity->wo_number }}</td><td>{{ $fieldActivity->asset?->name ?? 'N/A' }}</td><td>{{ ucfirst($fieldActivity->type) }}</td><td>{{ $fieldActivity->problem }}</td><td>{{ $fieldActivity->work_performed }}</td><td>{{ $fieldActivity->assignee?->name ?? 'Unassigned' }}</td><td>{{ $fieldActivity->downtime_minutes }}</td><td>{{ ucfirst(str_replace('_', ' ', $fieldActivity->status)) }}</td></tr>
+            @empty
+            <tr><td colspan="8" style="text-align:center">No field service activities recorded in this period.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <!-- 5. HELPDESK -->
+    <div class="section-title">6. Helpdesk Support & SLA</div>
+    <table>
+        <thead><tr><th>Ticket</th><th>Department</th><th>Location</th><th>Issue Description</th><th>Root Cause</th><th>Solution / Resolution</th><th>Assigned Technician</th><th>Status</th></tr></thead>
         <tbody>
             @forelse($tickets as $ticket)
             <tr>
                 <td style="font-family: monospace;">{{ $ticket->ticket_no }}</td>
                 <td style="font-weight: bold; color: #1e3a8a;">{{ $ticket->department->name ?? 'N/A' }}</td>
                 <td>{{ $ticket->location->name ?? 'Head Office' }}</td>
-                <td>{{ Str::limit($ticket->description, 50) }}</td>
+                <td>{{ $ticket->description ?? '—' }}</td>
+                <td>{{ $ticket->root_cause ?? '—' }}</td>
+                <td>{{ $ticket->resolution ?? '—' }}</td>
+                <td>{{ $ticket->assignee?->name ?? 'Unassigned' }}</td>
                 <td style="font-weight: bold; color: {{ in_array($ticket->status, ['resolved','closed']) ? '#16a34a' : '#ca8a04' }};">{{ ucfirst(str_replace('_', ' ', $ticket->status)) }}</td>
             </tr>
             @empty
-            <tr><td colspan="5" style="text-align: center; color: #94a3b8;">No tickets.</td></tr>
+            <tr><td colspan="8" style="text-align: center; color: #94a3b8;">No tickets.</td></tr>
             @endforelse
         </tbody>
     </table>
 
     <!-- 6. MAINTENANCE -->
-    <div class="section-title">6. Maintenance & Repairs</div>
+    <div class="section-title">7. Maintenance & Repairs</div>
     <table>
         <thead><tr><th style="width: 15%">WO Number</th><th style="width: 40%">Asset / Problem</th><th style="width: 20%">Assigned Tech</th><th style="width: 25%">Status</th></tr></thead>
         <tbody>

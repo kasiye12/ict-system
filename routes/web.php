@@ -9,6 +9,7 @@ use App\Http\Controllers\TicketController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\WorkPlanController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\DailyIctReportController;
 use App\Http\Controllers\WeeklyReportController;
 use App\Http\Controllers\PrinterController;
 use App\Http\Controllers\SpecializedController;
@@ -27,7 +28,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () { return redirect()->route('dashboard'); });
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', \App\Http\Middleware\AuthorizeModule::class])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Assets
@@ -52,6 +53,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Helpdesk
     Route::resource('tickets', TicketController::class);
     Route::post('tickets/{ticket}/rate', [TicketController::class, 'rate'])->name('tickets.rate');
+    Route::post('tickets/{ticket}/confirm-resolution', [TicketController::class, 'confirmResolution'])->name('tickets.confirm-resolution');
 
     // Work Plans
     Route::resource('workplans', WorkPlanController::class);
@@ -59,6 +61,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('workplans/{workplan}/activities/{activity}', [WorkPlanController::class, 'updateActivity'])->name('workplans.activities.update');
 
     // Reports
+    // Daily ICT reports must be registered before the dynamic reports/{report} route.
+    Route::get('reports/daily', [DailyIctReportController::class, 'index'])->name('reports.daily');
+    Route::get('reports/daily/pdf', [DailyIctReportController::class, 'pdf'])->name('reports.daily.pdf');
+    Route::get('reports/daily/excel', [DailyIctReportController::class, 'excel'])->name('reports.daily.excel');
     Route::get('reports/weekly', [WeeklyReportController::class, 'index'])->name('reports.weekly');
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('reports/create', [ReportController::class, 'create'])->name('reports.create');

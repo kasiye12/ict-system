@@ -1,7 +1,7 @@
 import './bootstrap';
 import Alpine from 'alpinejs';
-import collapse from '@alpinejs/collapse';
 
+// Alpine's core API is sufficient for this application. The collapse plugin
+// was imported but never used, so avoid an unnecessary npm dependency.
 window.Alpine = Alpine;
-Alpine.plugin(collapse);
 Alpine.start();

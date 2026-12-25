@@ -19,7 +19,14 @@ class MaintenanceController extends Controller
             ->filter(fn (Asset $asset) => $asset->isMaintenanceDue())
             ->values();
 
-        return view('maintenance.index', compact('dueAssets'));
+        $workOrders = WorkOrder::with(['asset', 'assignee'])->latest()->paginate(15);
+        $workOrderCounts = [
+            'open' => WorkOrder::whereIn('status', ['open', 'pending'])->count(),
+            'in_progress' => WorkOrder::where('status', 'in_progress')->count(),
+            'completed' => WorkOrder::where('status', 'completed')->count(),
+        ];
+
+        return view('maintenance.index', compact('dueAssets', 'workOrders', 'workOrderCounts'));
     }
 
     public function logMaintenance(Request $request, Asset $asset)

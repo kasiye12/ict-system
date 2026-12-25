@@ -47,6 +47,17 @@
                 @endif
             </div>
 
+            @if(auth()->id() === $ticket->requester_id && $ticket->status === 'resolved')
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+                <h3 class="font-semibold text-emerald-900">Is your issue resolved?</h3>
+                <p class="mt-1 text-sm text-emerald-800">Confirm only after checking that the service is working. Confirmation will close this request.</p>
+                <form method="POST" action="{{ route('tickets.confirm-resolution', $ticket) }}" class="mt-3">
+                    @csrf
+                    <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800" onclick="return confirm('Confirm that this issue is resolved and close the request?')">Confirm Resolution &amp; Close Request</button>
+                </form>
+            </div>
+            @endif
+
             <!-- History Timeline -->
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 sm:p-8">
                 <h3 class="text-lg font-semibold text-gray-900 mb-6">Activity Timeline</h3>

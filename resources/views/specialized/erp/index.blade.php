@@ -6,14 +6,14 @@
 <div class="space-y-6 animate-fade-in" x-data="{ editModal: false, currentIncident: {} }">
     
     <div class="flex justify-end">
-        <a href="{{ route('erp.report') }}" class="bg-gray-800 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-gray-900 transition flex items-center gap-2">
+        @can('erp.export')<a href="{{ route('erp.report') }}" class="bg-gray-800 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-gray-900 transition flex items-center gap-2">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             Generate Manager Report
-        </a>
+        </a>@endcan
     </div>
 
     <!-- Log New Incident Form -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+    @can('erp.create')<div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">Log New Incident</h3>
         <form method="POST" action="{{ route('erp.store') }}" class="grid grid-cols-1 md:grid-cols-7 gap-4 items-end">
             @csrf
@@ -46,7 +46,7 @@
                 <button type="submit" class="btn-primary h-[46px]">Log</button>
             </div>
         </form>
-    </div>
+    </div>@endcan
 
     <!-- Incidents Table -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
@@ -77,8 +77,7 @@
                         </span>
                     </td>
                     <td class="px-6 py-4 text-right">
-                        <!-- Edit Button triggers Modal -->
-                        <button @click="currentIncident = {{ $inc->toJson() }}; editModal = true" class="text-brand-600 hover:text-brand-900 font-medium text-sm">Edit / Resolve</button>
+                        @can('erp.edit')<button @click="currentIncident = {{ $inc->toJson() }}; editModal = true" class="text-brand-600 hover:text-brand-900 font-medium text-sm">Edit / Resolve</button>@else<span class="text-xs text-gray-400">View only</span>@endcan
                     </td>
                 </tr>
                 @endforeach
@@ -87,7 +86,7 @@
     </div>
 
     <!-- Edit Modal -->
-    <div x-show="editModal" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 backdrop-blur-sm" style="display: none;">
+    @can('erp.edit')<div x-show="editModal" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 backdrop-blur-sm" style="display: none;">
         <div @click.away="editModal = false" class="bg-white rounded-xl shadow-2xl w-full max-w-2xl p-6">
             <h3 class="text-xl font-bold text-gray-900 mb-4 border-b border-gray-100 pb-2">Update ERP Incident</h3>
             
@@ -138,7 +137,7 @@
                 </div>
             </form>
         </div>
-    </div>
+    </div>@endcan
 
 </div>
 @endsection

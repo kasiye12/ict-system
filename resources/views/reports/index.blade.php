@@ -4,6 +4,12 @@
 
 @section('content')
 <div class="space-y-8 animate-fade-in max-w-6xl mx-auto">
+    @can('maintenance.create')
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div><h2 class="text-sm font-semibold text-slate-900">Field Service Activity</h2><p class="mt-1 text-xs text-slate-500">Record corrective and preventive field work, then view it in generated reports.</p></div>
+        <a href="{{ route('field.create') }}" class="inline-flex items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Log field service activity</a>
+    </div>
+    @endcan
     
     <!-- Quick Actions Grid -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

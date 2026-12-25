@@ -16,13 +16,16 @@ class AuthorizeModule
         if ($user->hasRole('Admin')) return $next($request);
 
         $name = (string) $request->route()?->getName();
+
+        // Notification endpoints are scoped through the authenticated user's
+        // notifications() relationship. They must not require a module grant.
+        if (str_starts_with($name, 'notifications.')) return $next($request);
         $module = match (true) {
             str_starts_with($name, 'tickets.') => 'helpdesk',
             str_starts_with($name, 'reports.') => 'reports',
-            str_starts_with($name, 'reports') => 'reports',
             str_starts_with($name, 'assets.') => 'assets',
             str_starts_with($name, 'inventory.') => 'inventory',
-            str_starts_with($name, 'maintenance.') || str_starts_with($name, 'field.') => 'maintenance',
+            str_starts_with($name, 'maintenance.'), str_starts_with($name, 'outsourced-maintenance.'), str_starts_with($name, 'field.') => 'maintenance',
             str_starts_with($name, 'workplans.') => 'work_plans',
             str_starts_with($name, 'users.') => 'users',
             str_starts_with($name, 'settings.') => 'settings',
@@ -35,7 +38,7 @@ class AuthorizeModule
             str_starts_with($name, 'cctv.') => 'cctv',
             str_starts_with($name, 'erp.') => 'erp',
             str_starts_with($name, 'notifications.') => 'notifications',
-            $name === 'dashboard' => 'dashboard',
+            $name === 'dashboard' || $name === 'global.search' => 'dashboard',
             default => null,
         };
 
@@ -52,7 +55,7 @@ class AuthorizeModule
         };
 
         // Updates are edits, not creates. Exports are separately permissioned.
-        if (str_ends_with($name, '.pdf') || str_ends_with($name, '.excel')) $action = 'export';
+        if (str_ends_with($name, '.pdf') || str_ends_with($name, '.excel') || str_ends_with($name, '.report') || str_ends_with($name, '.export')) $action = 'export';
         if (str_ends_with($name, '.update') || str_ends_with($name, '.edit') || str_ends_with($name, '.destroy')) {
             $action = str_ends_with($name, '.destroy') ? 'delete' : 'edit';
         }

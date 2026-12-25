@@ -20,6 +20,9 @@
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
             <span x-show="count > 0" x-cloak class="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-white" x-text="count > 99 ? '99+' : count"></span>
         </button>
+        <button type="button" @click.stop="toggleSound()" class="ml-1 rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50" :aria-label="soundEnabled ? 'Disable notification sound' : 'Enable notification sound'" :title="soundEnabled ? 'Notification sound enabled' : 'Enable notification sound'">
+            <span x-text="soundEnabled ? '🔊' : '🔇'"></span>
+        </button>
         <div x-cloak x-show="open" x-transition class="absolute right-0 z-50 mt-3 w-[min(21rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div class="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-3"><div><p class="text-sm font-bold text-slate-900">Notifications</p><p class="text-[11px] text-slate-500" x-text="count + ' unread'">0 unread</p></div><button type="button" @click="markAllAsRead()" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800">Mark all read</button></div>
             <div class="max-h-80 overflow-y-auto">
@@ -50,8 +53,93 @@
             <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit" class="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50">Sign out</button></form>
         </div>
     </div>
+    <div class="pointer-events-none fixed right-4 top-20 z-[100] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-3" aria-live="polite" aria-atomic="false">
+        <template x-for="toast in toasts" :key="toast.id">
+            <div x-show="toast.visible" x-transition:enter="transform ease-out duration-300" x-transition:enter-start="translate-y-2 opacity-0 sm:translate-x-8" x-transition:enter-end="translate-y-0 opacity-100 sm:translate-x-0" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="translate-x-8 opacity-0"
+                 class="pointer-events-auto overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-2xl shadow-slate-900/15 backdrop-blur-xl">
+                <div class="flex items-start gap-3 p-4">
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/25">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.5a2.5 2.5 0 0 1-1-2z"/></svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2"><span class="text-[10px] font-extrabold uppercase tracking-[.16em] text-blue-600">New notification</span><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span></div>
+                        <p class="mt-1 text-sm font-bold text-slate-900" x-text="toast.title"></p>
+                        <p class="mt-1 line-clamp-3 text-xs leading-5 text-slate-600" x-text="toast.message"></p>
+                        <div class="mt-3 flex items-center justify-between gap-3"><span class="text-[10px] font-medium text-slate-400" x-text="toast.time || 'Just now'"></span><button type="button" @click="openToast(toast)" class="rounded-lg bg-blue-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-blue-700">View details</button></div>
+                    </div>
+                    <button type="button" @click="dismissToast(toast.id)" class="-mr-1 -mt-1 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" aria-label="Dismiss notification">✕</button>
+                </div>
+                <div class="h-1 bg-slate-100"><div class="h-full origin-left animate-[notificationProgress_6s_linear_forwards] bg-gradient-to-r from-blue-500 to-indigo-500"></div></div>
+            </div>
+        </template>
+    </div>
 </header>
+<style>
+@keyframes notificationProgress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .animate-\[notificationProgress_6s_linear_forwards\] { animation: none !important; } }
+</style>
 <script>
 function globalSearch(){return{query:'',results:[],open:false,loading:false,timer:null,init(){this.$watch('query',value=>{clearTimeout(this.timer);if(value.trim().length<2){this.results=[];return;}this.loading=true;this.timer=setTimeout(()=>fetch(`{{ route('global.search') }}?q=${encodeURIComponent(value)}`,{headers:{'Accept':'application/json'}}).then(r=>r.ok?r.json():[]).then(data=>{this.results=Array.isArray(data)?data:[];this.open=true;}).catch(()=>{this.results=[];}).finally(()=>this.loading=false),300);});}}}
-function notifications(){return{open:false,count:{{ auth()->user()->unreadNotifications()->count() }},list:[],init(){this.fetchNotifications();this.interval=setInterval(()=>this.fetchNotifications(),10000);},fetchNotifications(){fetch("{{ route('notifications.index') }}",{headers:{'Accept':'application/json'}}).then(r=>r.ok?r.json():null).then(data=>{if(data){this.count=data.count??0;this.list=data.notifications??[];}}).catch(()=>{});},markAsRead(id,url){fetch(`/notifications/${id}/read`,{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).finally(()=>{this.fetchNotifications();if(url&&url!=='#')window.location.href=url;});},markAllAsRead(){fetch("{{ route('notifications.markAll') }}",{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).finally(()=>this.fetchNotifications());}}}
+function notifications(){return{
+    open:false,
+    count:{{ auth()->user()->unreadNotifications()->count() }},
+    list:[],
+    toasts:[],
+    soundEnabled:localStorage.getItem('ictops_notification_sound')==='on',
+    knownIds:null,
+    audioContext:null,
+    interval:null,
+    init(){this.fetchNotifications();this.interval=setInterval(()=>this.fetchNotifications(),5000);window.addEventListener('beforeunload',()=>clearInterval(this.interval));},
+    toggleSound(){
+        this.soundEnabled=!this.soundEnabled;
+        localStorage.setItem('ictops_notification_sound',this.soundEnabled?'on':'off');
+        if(this.soundEnabled){
+            const AudioCtx=window.AudioContext||window.webkitAudioContext;
+            if(AudioCtx){this.audioContext=this.audioContext||new AudioCtx();this.audioContext.resume().then(()=>this.playSound());}
+        }
+    },
+    playSound(){
+        if(!this.soundEnabled)return;
+        const AudioCtx=window.AudioContext||window.webkitAudioContext;
+        if(!AudioCtx)return;
+        this.audioContext=this.audioContext||new AudioCtx();
+        if(this.audioContext.state==='suspended')return;
+        const now=this.audioContext.currentTime;
+        [880,1174].forEach((frequency,index)=>{
+            const oscillator=this.audioContext.createOscillator();
+            const gain=this.audioContext.createGain();
+            oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency,now+index*0.12);
+            gain.gain.setValueAtTime(0.0001,now+index*0.12);
+            gain.gain.exponentialRampToValueAtTime(0.12,now+index*0.12+0.025);
+            gain.gain.exponentialRampToValueAtTime(0.0001,now+index*0.12+0.24);
+            oscillator.connect(gain);gain.connect(this.audioContext.destination);
+            oscillator.start(now+index*0.12);oscillator.stop(now+index*0.12+0.26);
+        });
+    },
+    showToast(item){
+        const id=String(item.id);
+        if(this.toasts.some(toast=>toast.id===id))return;
+        const toast={id,title:item.title||'System notification',message:item.message||'You have a new update.',url:item.url||'#',time:item.time||'Just now',visible:true};
+        this.toasts.unshift(toast);this.toasts=this.toasts.slice(0,4);
+        setTimeout(()=>this.dismissToast(id),6000);
+    },
+    dismissToast(id){const toast=this.toasts.find(item=>item.id===String(id));if(toast)toast.visible=false;setTimeout(()=>{this.toasts=this.toasts.filter(item=>item.visible);},250);},
+    openToast(toast){this.markAsRead(toast.id,toast.url);this.dismissToast(toast.id);},
+    fetchNotifications(){
+        fetch("{{ route('notifications.index') }}",{headers:{'Accept':'application/json'}})
+        .then(r=>r.ok?r.json():null).then(data=>{
+            if(!data)return;
+            const incoming=data.notifications??[];
+            const ids=incoming.map(item=>String(item.id));
+            if(this.knownIds!==null){
+                const fresh=incoming.filter(item=>!this.knownIds.includes(String(item.id)));
+                if(fresh.length){this.playSound();fresh.slice().reverse().forEach(item=>this.showToast(item));}
+            }
+            this.knownIds=ids;
+            this.count=data.count??0;this.list=incoming;
+        }).catch(()=>{});
+    },
+    markAsRead(id,url){fetch(`/notifications/${id}/read`,{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).finally(()=>{this.fetchNotifications();if(url&&url!=='#')window.location.href=url;});},
+    markAllAsRead(){fetch("{{ route('notifications.markAll') }}",{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).finally(()=>this.fetchNotifications());}
+}}
 </script>

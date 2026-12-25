@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
@@ -7,52 +8,51 @@ class NotificationController extends Controller
 {
     public function index()
     {
-        $notifications = auth()->user()->unreadNotifications()->take(10)->get();
-        $count = auth()->user()->unreadNotifications()->count();
+        $user = auth()->user();
+        $notifications = $user->unreadNotifications()->latest()->take(10)->get();
 
         return response()->json([
-            'count' => $count,
-            'notifications' => $notifications->map(function ($notif) {
-                return [
-                    'id' => $notif->id,
-                    'title' => $notif->data['title'] ?? 'System Alert',
-                    'message' => $notif->data['message'] ?? '',
-                    'url' => $notif->data['url'] ?? '#',
-                    'time' => $notif->created_at->diffForHumans(),
-                    'type' => $notif->data['type'] ?? (str_contains(strtolower($notif->data['title'] ?? ''), 'stock') ? 'warning' : 'info'),
-                    'unread' => is_null($notif->read_at)
-                ];
-            })
+            'count' => $user->unreadNotifications()->count(),
+            'notifications' => $notifications->map(fn ($notification) => [
+                'id' => $notification->id,
+                'title' => $notification->data['title'] ?? 'System Alert',
+                'message' => $notification->data['message'] ?? '',
+                'url' => $notification->data['url'] ?? '#',
+                'time' => $notification->created_at?->diffForHumans(),
+                'type' => $notification->data['type'] ?? 'info',
+                'unread' => is_null($notification->read_at),
+            ])->values(),
         ]);
     }
 
     public function listAll()
     {
-        $notifications = auth()->user()->notifications()->paginate(20);
+        // The morphMany relationship guarantees that employees only see their own records.
+        $notifications = auth()->user()->notifications()->latest()->paginate(20);
         return view('notifications.index', compact('notifications'));
     }
 
-    public function markAsRead($id)
+    public function markAsRead(Request $request, string $id)
     {
-        $notification = auth()->user()->notifications()->find($id);
-        if ($notification) {
-            $notification->markAsRead();
-        }
-        return response()->json(['success' => true]);
+        $notification = auth()->user()->notifications()->whereKey($id)->first();
+        if ($notification) $notification->markAsRead();
+
+        if ($request->expectsJson()) return response()->json(['success' => true]);
+        return back()->with('success', 'Notification marked as read.');
     }
 
-    public function markAllAsRead()
+    public function markAllAsRead(Request $request)
     {
-        auth()->user()->unreadNotifications->markAsRead();
-        return response()->json(['success' => true]);
+        auth()->user()->unreadNotifications()->update(['read_at' => now()]);
+
+        if ($request->expectsJson()) return response()->json(['success' => true]);
+        return back()->with('success', 'All your notifications have been marked as read.');
     }
 
-    public function destroy($id)
+    public function destroy(string $id)
     {
-        $notification = auth()->user()->notifications()->find($id);
-        if ($notification) {
-            $notification->delete();
-        }
+        // Never look up a notification outside the current user's relationship.
+        auth()->user()->notifications()->whereKey($id)->delete();
         return back()->with('success', 'Notification deleted.');
     }
 }

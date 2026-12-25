@@ -19,6 +19,7 @@
         ],
         'Governance & insights' => [
             ['route'=>'reports.index','label'=>'Reports & analytics','icon'=>'M4 19V5m0 14h16M8 16v-5m4 5V7m4 9V3'],
+            ['route'=>'reports.daily','label'=>'Daily ICT reports','icon'=>'M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v13H3V6a2 2 0 0 1 2-2Z'],
             ['route'=>'budgets.index','label'=>'ICT budgets','icon'=>'M12 2v20m5-16H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'],
             ['route'=>'users.index','label'=>'Users & access','icon'=>'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8-1a4 4 0 0 0 0-7m4 18v-2a4 4 0 0 0-3-3.87'],
             ['route'=>'audit.index','label'=>'Audit trail','icon'=>'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'],
@@ -27,10 +28,10 @@
         ],
     ];
     $menuPermissions = [
-        'dashboard'=>'dashboard.view','tickets.index'=>'helpdesk.view','workplans.index'=>'work_plans.view','field.create'=>'activities.create',
+        'dashboard'=>'dashboard.view','tickets.index'=>'helpdesk.view','workplans.index'=>'work_plans.view','field.create'=>'maintenance.create',
         'assets.index'=>'assets.view','maintenance.index'=>'maintenance.view','inventory.index'=>'inventory.view','procurement.index'=>'procurement.view',
-        'printers.index'=>'assets.view','cctv.index'=>'assets.view','erp.index'=>'helpdesk.view','reports.index'=>'reports.view','budgets.index'=>'reports.view',
-        'users.index'=>'users.view','audit.index'=>'audit.view','master.index'=>'settings.edit','settings.index'=>'settings.view',
+        'printers.index'=>'assets.view','cctv.index'=>'cctv.view','erp.index'=>'erp.view','reports.index'=>'reports.view','budgets.index'=>'budgets.view',
+        'reports.daily'=>'reports.view','users.index'=>'users.view','audit.index'=>'audit.view','master.index'=>'settings.edit','settings.index'=>'settings.view',
     ];
 @endphp
 <div class="mb-3 px-3 text-[10px] font-bold uppercase tracking-[.2em] text-slate-500">Navigation</div>
@@ -48,13 +49,13 @@
                 @foreach($visibleItems as $item)
                     @php $active = request()->routeIs($item['route']) || (str_contains($item['route'], '.') && request()->routeIs(explode('.', $item['route'])[0].'.*')); @endphp
                     <a href="{{ route($item['route']) }}" @click="sidebarOpen = false"
-                       @class(['group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-150', 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-950/30' => $active, 'text-slate-400 hover:bg-white/[.07] hover:text-white' => !$active])
+                       @class(['group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-150', 'bg-blue-50 text-blue-700' => $active, 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' => !$active])
                        @if($active) aria-current="page" @endif>
-                        <span @class(['flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition', 'bg-white/15 text-white' => $active, 'bg-white/[.05] text-slate-400 group-hover:bg-white/10 group-hover:text-blue-300' => !$active])>
+                        <span @class(['flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition', 'bg-blue-100 text-blue-700' => $active, 'bg-slate-100 text-slate-500 group-hover:bg-slate-200 group-hover:text-slate-700' => !$active])>
                             <svg class="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $item['icon'] }}"/></svg>
                         </span>
                         <span class="min-w-0 flex-1 truncate">{{ $item['label'] }}</span>
-                        @if($active)<span class="h-1.5 w-1.5 rounded-full bg-white"></span>@endif
+                        @if($active)<span class="h-1.5 w-1.5 rounded-full bg-blue-600"></span>@endif
                     </a>
                 @endforeach
             </div>

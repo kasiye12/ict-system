@@ -46,6 +46,7 @@ class FieldWorkController extends Controller
                     'wo_number' => WorkOrder::nextNumber(),
                     'asset_id' => $data['asset_id'],
                     'type' => $data['type'],
+                    'source' => 'field_service',
                     'problem' => $data['problem'],
                     'work_performed' => $data['work_performed'],
                     'downtime_minutes' => $data['downtime_minutes'],

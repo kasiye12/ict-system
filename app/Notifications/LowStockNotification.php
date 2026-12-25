@@ -19,7 +19,19 @@ class LowStockNotification extends Notification
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return ['database', 'mail'];
+    }
+
+
+    public function toDatabase(object $notifiable): array
+    {
+        return [
+            'title' => 'Low stock alert',
+            'message' => $this->item->name . ' is below its minimum stock level. Current quantity: ' . $this->item->qty_on_hand . '.',
+            'url' => route('inventory.show', $this->item),
+            'type' => 'low_stock',
+            'inventory_item_id' => $this->item->id,
+        ];
     }
 
     public function toMail(object $notifiable): MailMessage

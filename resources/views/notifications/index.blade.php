@@ -9,9 +9,9 @@
         <div class="px-6 py-5 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
             <div>
                 <h3 class="text-lg font-semibold text-gray-900">All Notifications</h3>
-                <p class="text-sm text-gray-500">View your full history of system alerts.</p>
+                <p class="text-sm text-gray-500">Only you can see and manage notifications sent to your account.</p>
             </div>
-            @if(auth()->user()->unreadNotifications->count() > 0)
+            @if(auth()->user()->unreadNotifications()->exists())
             <form method="POST" action="{{ route('notifications.markAll') }}">
                 @csrf
                 <button type="submit" class="text-sm font-semibold text-brand-600 hover:text-brand-800 transition">Mark all as read</button>

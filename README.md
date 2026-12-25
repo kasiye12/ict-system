@@ -72,3 +72,12 @@ php artisan db:seed --class=SamplePreventiveMaintenanceSeeder
 All standard HTML select controls are enhanced with Tom Select search, including project, department, location, user, technician, category and status selectors. Selects added dynamically by Alpine are enhanced as well. The maintenance due-date calculation is performed in PHP so the dashboard works with SQLite as well as MySQL.
 
 The demonstration technician is `demo.technician@example.test`; it is not intended as a login account and receives a randomly generated password.
+
+
+## Runtime requirement and recent fixes
+
+- PHP **8.4.1 or newer** is required by the current dependency set. Ensure both the web-server PHP version and CLI PHP version meet this requirement.
+- Notification center endpoints are available to authenticated users without a separate notification-module permission; each endpoint is scoped to the signed-in user's own notifications.
+- Field Service Activity work orders are tagged separately and included in on-screen, PDF, and Excel reports.
+- Before deployment, take a database backup using `bash scripts/backup-database.sh`, then run `composer install --no-dev --optimize-autoloader`, `php artisan migrate --force`, `php artisan optimize:clear`, `npm ci`, and `npm run build`.
+- Do not deploy or commit `.env` files. Configure production environment values directly on the server. See `DATABASE_BACKUP.md`.

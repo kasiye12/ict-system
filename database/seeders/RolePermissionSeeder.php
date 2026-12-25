@@ -20,7 +20,8 @@ class RolePermissionSeeder extends Seeder
         app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
 
         $modules = ['dashboard','work_plans','activities','reports','assets',
-            'maintenance','helpdesk','inventory','procurement','users','settings','audit'];
+            'maintenance','helpdesk','inventory','procurement','users','settings','audit',
+            'erp','cctv','printers','budgets','master_data','projects','notifications'];
         $actions = ['view','create','edit','delete','approve','export'];
 
         foreach ($modules as $m) {
@@ -33,22 +34,30 @@ class RolePermissionSeeder extends Seeder
             'Admin' => Permission::pluck('name')->toArray(),
             'ICT Manager' => array_merge(
                 $this->perms($modules, ['view','approve','export']),
-                ['reports.create','work_plans.create','work_plans.approve']
+                ['reports.create','work_plans.create','work_plans.approve','erp.view','erp.create','erp.edit','erp.export','cctv.view','printers.view','budgets.view','budgets.approve']
             ),
             'ICT Officer' => $this->perms(
-                ['dashboard','work_plans','activities','assets','maintenance','helpdesk','inventory','reports'],
+                ['dashboard','work_plans','activities','assets','maintenance','helpdesk','inventory','reports','erp','cctv','printers'],
                 ['view','create','edit','export']),
             'ICT Technician' => $this->perms(
-                ['dashboard','activities','maintenance','helpdesk'], ['view','create','edit']),
+                ['dashboard','activities','maintenance','helpdesk','reports'], ['view','create','edit','export']),
+            'Help Desk Officer' => $this->perms(
+                ['dashboard','helpdesk','reports'], ['view','create','edit','export']),
+            'Field Technician' => $this->perms(
+                ['dashboard','maintenance','helpdesk','reports'], ['view','create','edit','export']),
             'Storekeeper' => $this->perms(
                 ['dashboard','inventory','procurement','assets'], ['view','create','edit']),
             'Procurement Officer' => $this->perms(
                 ['dashboard','procurement','inventory'], ['view','create','edit']),
             'Finance Officer' => $this->perms(
-                ['dashboard','procurement','reports'], ['view','export','approve']),
+                ['dashboard','procurement','reports','budgets'], ['view','export','approve']),
             'Department Manager' => $this->perms(
-                ['dashboard','reports','assets','helpdesk'], ['view','export']),
+                ['dashboard','reports','assets','helpdesk','erp','cctv'], ['view','export']),
             'Employee' => $this->perms(['dashboard','helpdesk'], ['view','create']),
+            'Maintenance Supervisor' => $this->perms(
+                ['dashboard','assets','maintenance','inventory','reports'], ['view','create','edit','approve','export']),
+            'ERP Support Officer' => $this->perms(
+                ['dashboard','erp','reports'], ['view','create','edit','export']),
         ];
 
         foreach ($roles as $name => $permissions) {

@@ -70,21 +70,25 @@ class ReportController extends Controller
         // Fetch relationships including Department and Location
         $erpIncidents = ErpIncident::with('department')->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end)->get();
         $ticketsQuery = Ticket::with(['requester', 'department', 'location', 'assignee'])->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
-        $maintenanceQuery = WorkOrder::with(['asset', 'assignee'])->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
+        $maintenanceQuery = WorkOrder::with(['asset', 'assignee'])->where('source', '!=', 'field_service')->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
+        $fieldServiceQuery = WorkOrder::with(['asset', 'assignee'])->where('source', 'field_service')->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
         $activitiesQuery = Activity::with(['category', 'assignee'])->whereDate('deadline', '>=', $report->period_start)->whereDate('deadline', '<=', $report->period_end);
         if ($report->technician_id) {
             $ticketsQuery->where('assigned_to', $report->technician_id);
             $maintenanceQuery->where('assigned_to', $report->technician_id);
+            $fieldServiceQuery->where('assigned_to', $report->technician_id);
             $activitiesQuery->where('assigned_to', $report->technician_id);
         }
         $tickets = $ticketsQuery->get();
         $maintenance = $maintenanceQuery->get();
+        $fieldServiceActivities = $fieldServiceQuery->get();
         $activities = $activitiesQuery->get();
         $newAssets = Asset::with('category')->whereBetween('created_at', [$report->period_start, $report->period_end])->get();
         $expenditures = Expenditure::with('project')->whereBetween('expense_date', [$report->period_start, $report->period_end])->get();
         $technicianSummary = $this->technicianSummary($report);
         
-        return view('reports.show', compact('report', 'erpIncidents', 'tickets', 'maintenance', 'newAssets', 'expenditures', 'activities', 'technicianSummary'));
+        $executiveSummary = $this->executiveSummary($tickets, $maintenance, $fieldServiceActivities, $activities, $newAssets, $expenditures, $erpIncidents);
+        return view('reports.show', compact('report', 'erpIncidents', 'tickets', 'maintenance', 'fieldServiceActivities', 'newAssets', 'expenditures', 'activities', 'technicianSummary', 'executiveSummary'));
     }
 
     public function pdf(Report $report)
@@ -93,19 +97,24 @@ class ReportController extends Controller
         
         $erpIncidents = ErpIncident::with('department')->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end)->get();
         $ticketsQuery = Ticket::with(['requester', 'department', 'location', 'assignee'])->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
-        $maintenanceQuery = WorkOrder::with(['asset', 'assignee'])->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
+        $maintenanceQuery = WorkOrder::with(['asset', 'assignee'])->where('source', '!=', 'field_service')->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
+        $fieldServiceQuery = WorkOrder::with(['asset', 'assignee'])->where('source', 'field_service')->whereDate('reported_at', '>=', $report->period_start)->whereDate('reported_at', '<=', $report->period_end);
         $activitiesQuery = Activity::with(['category', 'assignee'])->whereDate('deadline', '>=', $report->period_start)->whereDate('deadline', '<=', $report->period_end);
         if ($report->technician_id) {
             $ticketsQuery->where('assigned_to', $report->technician_id);
             $maintenanceQuery->where('assigned_to', $report->technician_id);
+            $fieldServiceQuery->where('assigned_to', $report->technician_id);
             $activitiesQuery->where('assigned_to', $report->technician_id);
         }
         $tickets = $ticketsQuery->get();
         $maintenance = $maintenanceQuery->get();
+        $fieldServiceActivities = $fieldServiceQuery->get();
         $activities = $activitiesQuery->get();
         $newAssets = Asset::with('category')->whereBetween('created_at', [$report->period_start, $report->period_end])->get();
         $expenditures = Expenditure::with('project')->whereBetween('expense_date', [$report->period_start, $report->period_end])->get();
         $technicianSummary = $this->technicianSummary($report);
+
+        $executiveSummary = $this->executiveSummary($tickets, $maintenance, $fieldServiceActivities, $activities, $newAssets, $expenditures, $erpIncidents);
 
         $logoPath = public_path(\App\Models\Setting::get('company_logo', 'images/tnt-logo.jpg'));
         $logoData = "";
@@ -113,7 +122,7 @@ class ReportController extends Controller
             $logoData = "data:image/" . pathinfo($logoPath, PATHINFO_EXTENSION) . ";base64," . base64_encode(file_get_contents($logoPath));
         }
 
-        $pdf = Pdf::loadView('reports.pdf', compact('report', 'erpIncidents', 'tickets', 'maintenance', 'newAssets', 'expenditures', 'activities', 'technicianSummary', 'logoData'))
+        $pdf = Pdf::loadView('reports.pdf', compact('report', 'erpIncidents', 'tickets', 'maintenance', 'fieldServiceActivities', 'newAssets', 'expenditures', 'activities', 'technicianSummary', 'executiveSummary', 'logoData'))
             ->setPaper('a4', 'landscape')
             ->setOptions(['defaultFont' => 'sans-serif', 'isHtml5ParserEnabled' => true, 'isRemoteEnabled' => true]);
 
@@ -125,6 +134,37 @@ class ReportController extends Controller
         return Excel::download(new ReportExport($report), "TNT_ICT_{$report->report_no}.xlsx");
     }
 
+
+    /** Build a concise, data-backed management overview for the report. */
+    private function executiveSummary($tickets, $maintenance, $fieldServiceActivities, $activities, $newAssets, $expenditures, $erpIncidents): array
+    {
+        $ticketTotal = $tickets->count();
+        $resolvedTickets = $tickets->whereIn('status', ['resolved', 'closed'])->count();
+        $maintenanceTotal = $maintenance->count();
+        $completedMaintenance = $maintenance->whereIn('status', ['completed', 'verified'])->count();
+        $fieldServiceTotal = $fieldServiceActivities->count();
+        $fieldServiceCompleted = $fieldServiceActivities->whereIn('status', ['completed', 'verified'])->count();
+        $activityTotal = $activities->count();
+        $completedActivities = $activities->where('status', 'completed')->count();
+
+        return [
+            'tickets_total' => $ticketTotal,
+            'tickets_resolved' => $resolvedTickets,
+            'tickets_open' => $ticketTotal - $resolvedTickets,
+            'maintenance_total' => $maintenanceTotal,
+            'maintenance_completed' => $completedMaintenance,
+            'field_service_total' => $fieldServiceTotal,
+            'field_service_completed' => $fieldServiceCompleted,
+            'activities_total' => $activityTotal,
+            'activities_completed' => $completedActivities,
+            'assets_registered' => $newAssets->count(),
+            'erp_incidents' => $erpIncidents->count(),
+            'expenditure_total' => (float) $expenditures->sum('amount'),
+            'period_observation' => $ticketTotal === 0 && $maintenanceTotal === 0 && $fieldServiceTotal === 0 && $activityTotal === 0
+                ? 'Limited operational activity was recorded in the selected period.'
+                : 'The figures below summarize recorded ICT service delivery and operational activity for the selected period.',
+        ];
+    }
 
     /** Build a ten-column workload/performance summary grouped by assigned technician. */
     private function technicianSummary(Report $report)

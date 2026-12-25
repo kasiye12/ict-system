@@ -6,7 +6,7 @@
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {
-        "php": "^8.2",
+        "php": "^8.4.1",
         "africatech25/tailadmin-dashboard": "^1.0",
         "barryvdh/laravel-dompdf": "^3.1",
         "laravel/framework": "^12.0",
